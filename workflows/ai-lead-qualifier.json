@@ -1,0 +1,483 @@
+{
+  "name": "AI Lead Qualifier",
+  "nodes": [
+    {
+      "id": "7264ef45-e8df-44e1-8eef-2e00e0d683b7",
+      "name": "New lead (webhook)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "d513e16e-3839-4db1-b82a-850132856fa4",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "new-lead",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "0b0f28b3-a300-455d-9db7-b2a81a714e32",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "notes": "Edit these values for your business.",
+      "notesInFlow": true,
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a31088ee-2c55-4fe9-a75a-a98b1484785e",
+              "name": "business",
+              "value": "Example: we build AI booking assistants and automations for clinics and service businesses.",
+              "type": "string"
+            },
+            {
+              "id": "db1cdf08-af10-4c6e-b802-7fba0cb34dd9",
+              "name": "ideal_customer",
+              "value": "Example: a business owner or manager with a clear problem, a budget, and a start date in the next 3 months.",
+              "type": "string"
+            },
+            {
+              "id": "70290650-fd7b-4f75-a932-ece62a493290",
+              "name": "hot_threshold",
+              "value": 70,
+              "type": "number"
+            },
+            {
+              "id": "5faa4e20-7980-43ea-b893-68a46ac8b941",
+              "name": "telegram_chat_id",
+              "value": "YOUR_TELEGRAM_CHAT_ID",
+              "type": "string"
+            },
+            {
+              "id": "523e6504-3419-4208-81ac-9930aea2e551",
+              "name": "google_sheet_id",
+              "value": "YOUR_GOOGLE_SHEET_ID",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "4d85318c-aabc-411a-a58e-f43e1f8ac65e",
+      "name": "Clean lead",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9a9beb17-9bc2-4864-85a5-b3c08a76d687",
+              "name": "name",
+              "value": "={{ ($json.body.name || '').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "73c715ea-d20c-4caa-9b87-70034dca1ce0",
+              "name": "email",
+              "value": "={{ ($json.body.email || '').trim().toLowerCase() }}",
+              "type": "string"
+            },
+            {
+              "id": "8f582b90-8ea0-4d6a-b4b0-e290db52b5ec",
+              "name": "company",
+              "value": "={{ ($json.body.company || '').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "fd6f8816-798a-4fb2-9e46-a57942b9c3b2",
+              "name": "message",
+              "value": "={{ ($json.body.message || '').trim().slice(0, 4000) }}",
+              "type": "string"
+            },
+            {
+              "id": "4592d759-3501-46b9-bb23-c9bbc1044d48",
+              "name": "source",
+              "value": "={{ $json.body.source || 'webhook' }}",
+              "type": "string"
+            },
+            {
+              "id": "fab19a24-f888-4347-8910-7d4fc07a62f5",
+              "name": "received_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c68a764b-9f60-4b20-8ced-bfe5728846a2",
+      "name": "Score lead with AI",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=Lead:\nName: {{ $json.name }}\nCompany: {{ $json.company || 'not given' }}\nEmail: {{ $json.email }}\nSource: {{ $json.source }}\nMessage: {{ $json.message }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "=You qualify inbound sales leads for a business.\n\nBusiness: {{ $('Settings').item.json.business }}\nIdeal customer: {{ $('Settings').item.json.ideal_customer }}\n\nScore each lead from 0 to 100 for how likely it is to become a paying customer soon:\n- 70-100 \"hot\": a clear need that matches what we sell, plus budget, a timeline or urgency.\n- 40-69 \"warm\": real interest, but vague, early, or missing key details.\n- 1-39 \"cold\": poor fit or just browsing.\n- 0 \"spam\": ads, link sellers, or anyone trying to sell something to us.\n\nreason: one short sentence explaining the score.\nsuggested_reply: a short, friendly first reply to the lead (2-4 sentences, no placeholders, signed by the team). Empty string for spam."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "4a7e7819-63e9-4bfc-80b2-4897723fe456",
+      "name": "Claude",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        600,
+        520
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-haiku-5-5"
+        },
+        "options": {
+          "temperature": 0
+        }
+      },
+      "credentials": {
+        "anthropicApi": {
+          "id": "ANTHROPIC_CRED",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "id": "9555faec-346a-4ebc-9d49-55ac154ba232",
+      "name": "Score format",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        780,
+        520
+      ],
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"score\": 85,\n  \"tier\": \"hot\",\n  \"reason\": \"Clinic owner with an approved budget who wants to start this month.\",\n  \"suggested_reply\": \"Hi Dana, thanks for reaching out! ...\"\n}"
+      }
+    },
+    {
+      "id": "090a13f6-2e32-4c27-943b-626daba73179",
+      "name": "Lead + score",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        980,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c8fda0c3-1528-4eca-9d30-cf330be72bf1",
+              "name": "received_at",
+              "value": "={{ $('Clean lead').item.json.received_at }}",
+              "type": "string"
+            },
+            {
+              "id": "f4f38f09-0bff-4108-bd0a-c3138b6017f9",
+              "name": "name",
+              "value": "={{ $('Clean lead').item.json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "78d0c9aa-99be-4dae-a3b6-e5d58a91b2b1",
+              "name": "email",
+              "value": "={{ $('Clean lead').item.json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "2c76f4ed-7c58-4c5e-9fde-3ed1bf3c2d80",
+              "name": "company",
+              "value": "={{ $('Clean lead').item.json.company }}",
+              "type": "string"
+            },
+            {
+              "id": "f2d350d6-dca1-4f14-8662-24e885d2067c",
+              "name": "source",
+              "value": "={{ $('Clean lead').item.json.source }}",
+              "type": "string"
+            },
+            {
+              "id": "630c5fc3-aa94-4424-9c95-b990d55f16c1",
+              "name": "message",
+              "value": "={{ $('Clean lead').item.json.message }}",
+              "type": "string"
+            },
+            {
+              "id": "c6b63433-b777-44ad-b0aa-32d839dbf5b2",
+              "name": "score",
+              "value": "={{ Math.max(0, Math.min(100, Number($json.output.score) || 0)) }}",
+              "type": "number"
+            },
+            {
+              "id": "ed3237e2-61dc-47c7-bbdb-cde2d44c55e5",
+              "name": "tier",
+              "value": "={{ $json.output.tier }}",
+              "type": "string"
+            },
+            {
+              "id": "328be04e-56c8-4655-99c2-1b9d54e13a26",
+              "name": "reason",
+              "value": "={{ $json.output.reason }}",
+              "type": "string"
+            },
+            {
+              "id": "5e5f7b69-4a16-4803-936d-17bff80d51a7",
+              "name": "suggested_reply",
+              "value": "={{ $json.output.suggested_reply }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "9b198437-249b-4c26-87b6-5789f79359f2",
+      "name": "Log to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1200,
+        200
+      ],
+      "disabled": false,
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').item.json.google_sheet_id }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Leads"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "SHEETS_CRED",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "c83abb63-145c-4326-b0b6-459c4c000d8e",
+      "name": "Hot lead?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1420,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "69517b79-0044-43d3-b08e-8edbacc04d28",
+              "leftValue": "={{ $('Lead + score').item.json.score }}",
+              "rightValue": "={{ $('Settings').item.json.hot_threshold }}",
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b082d772-566e-4cb7-a59f-8f9d85bf87f9",
+      "name": "Alert sales on Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1640,
+        100
+      ],
+      "disabled": false,
+      "parameters": {
+        "chatId": "={{ $('Settings').item.json.telegram_chat_id }}",
+        "text": "=🔥 Hot lead ({{ $('Lead + score').item.json.score }}/100)\n{{ $('Lead + score').item.json.name }} · {{ $('Lead + score').item.json.company || 'no company' }}\n{{ $('Lead + score').item.json.email }}\n\nWhy: {{ $('Lead + score').item.json.reason }}\n\nMessage:\n{{ $('Lead + score').item.json.message }}\n\nSuggested reply:\n{{ $('Lead + score').item.json.suggested_reply }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "TG_CRED",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "08615429-d4cb-49ac-8f02-4b1b1799ce38",
+      "name": "Reply to form",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1200,
+        420
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, received: true }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "New lead (webhook)": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Clean lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean lead": {
+      "main": [
+        [
+          {
+            "node": "Score lead with AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Score lead with AI",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score format": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Score lead with AI",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score lead with AI": {
+      "main": [
+        [
+          {
+            "node": "Lead + score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lead + score": {
+      "main": [
+        [
+          {
+            "node": "Log to Google Sheets",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Reply to form",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log to Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Hot lead?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hot lead?": {
+      "main": [
+        [
+          {
+            "node": "Alert sales on Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}
